@@ -1,0 +1,474 @@
+---
+title: "Final Project"
+author: "Duy Nguyen"
+date: "2025-05-05"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r packages, include=FALSE}
+library(tidyverse)
+library(Seurat)
+library(patchwork)
+```
+
+## Research Question 1
+
+### How similar are most important path for cancers of similar type?
+
+1. Central Nervous System
+2. Large Intenstine
+3. Lung
+4. Oesophagus
+5. Skin
+6. Upper Aerodigestive Tract
+
+### Central Nervous System
+```{r Central Nevours System}
+cns_snu738 = read.table("cell_lines_umi_txt/SNU738_CENTRAL_NERVOUS_SYSTEM_umi.txt", header = T, sep = "\t")
+cns_42mgba =  read.table("cell_lines_umi_txt/42MGBA_CENTRAL_NERVOUS_SYSTEM_umi.txt", header = T, sep = "\t")
+
+# Make the gene column into index
+row.names(cns_snu738) = cns_snu738$GENE
+cns_snu738 = cns_snu738[,-1]
+
+row.names(cns_42mgba) = cns_42mgba$GENE
+cns_42mgba = cns_42mgba[,-1] 
+
+# Filter at least 200 genes and 3 cells
+SO_cns_snu738 = CreateSeuratObject(cns_snu738, min.cells = 3, min.features = 200)
+SO_cns_42mgba = CreateSeuratObject(cns_42mgba, min.cells = 3, min.features = 200)
+
+# Add Mitochondrial
+
+SO_cns_snu738[["percent.mt"]] = PercentageFeatureSet(SO_cns_snu738, pattern = "^MT-") 
+SO_cns_42mgba[["percent.mt"]] = PercentageFeatureSet(SO_cns_42mgba, pattern = "^MT-") 
+
+# Violin plot of the two cell lines
+
+p1 = VlnPlot(SO_cns_snu738, features = c("nFeature_RNA", "nCount_RNA", "percent.mt"), ncol = 3) + plot_annotation("SNU738",theme = theme(plot.title = element_text(hjust = 0.5, size = 14, face = "bold")))
+p2 = VlnPlot(SO_cns_42mgba, features = c("nFeature_RNA", "nCount_RNA", "percent.mt"), ncol = 3) + plot_annotation("42MGBA",theme = theme(plot.title = element_text(hjust = 0.5, size = 14, face = "bold")))
+CombinePlots(plots = list(p1,p2))
+#combined_plot <- p1 / p2 
+
+```
+
+```{r}
+
+#Filter more cells more than with based on distribution, remove outlier features 3 sd away
+
+SO_cns_snu738 = subset(SO_cns_snu738, subset = nFeature_RNA < 6000  & percent.mt < 10)
+SO_cns_42mgba = subset(SO_cns_42mgba, subset = nFeature_RNA < 5000  & percent.mt < 10)
+
+# Add metadata identifier
+
+SO_cns_snu738$label = "SNU738"
+SO_cns_42mgba$label = "42MGBA"
+
+
+## TODO: keep going 
+# Merge Seurat Objects
+
+SO_cns_merge = merge(SO_cns_snu738,y=c(SO_cns_42mgba)) 
+
+
+#Log normalization 
+SO_cns_merge = NormalizeData(SO_cns_merge, normalization.method = 'LogNormalize', scale.factor = 10000)
+
+# Identify the top 2000 variabl features (find the 2000 features with the highest variance)
+SO_cns_merge = FindVariableFeatures(SO_cns_merge, selection.method = "vst", nfeatures = 2000)
+#saveRDS(SO_merge,"SO_merge.rds") # Save SO_merge file
+
+
+#Scale all genes
+merge_features = rownames(SO_cns_merge)
+SO_cns_merge = ScaleData(SO_cns_merge, features = merge_features)
+
+```
+```{r PCA, warning=F}
+# Run PCA
+SO_cns_merge = RunPCA(SO_cns_merge, features = VariableFeatures(object = SO_cns_merge))
+DimPlot(SO_cns_merge, reduction = 'pca') 
+
+```
+```{r}
+# Identify the number of dimensions to use (use 5 here)
+ElbowPlot(SO_cns_merge)
+```
+```{r umap}
+set.seed(1) #fix seed
+
+#join layers
+SO_cns_merge[["RNA"]] <- JoinLayers(SO_cns_merge[["RNA"]])
+
+SO_cns_merge <- FindNeighbors(SO_cns_merge, dims = 1:5)
+SO_cns_merge <- FindClusters(SO_cns_merge, resolution = 0.1)
+head(Idents(SO_cns_merge), 5)
+
+
+# Run UMAP for visualization
+SO_cns_merge <- RunUMAP(SO_cns_merge, dims = 1:5)
+DimPlot(SO_cns_merge, reduction = "umap", group.by = "label")
+
+d1 = DimPlot(SO_cns_merge, reduction = "umap", group.by = "label") + ggtitle("UMAP of Central Nervous Cancers")
+d2 = DimPlot(SO_cns_merge, reduction = "umap", label = T)
+d1 / d2
+```
+
+
+```{r markers}
+
+# Find all markers
+SO_cns_markers = FindAllMarkers(SO_cns_merge, min.pct = 0.25, logfc.threshold = 0.25, only.pos = T)
+
+# Top ten most expressed genes 
+SO_cns_markers |> group_by(cluster) |> slice_max(avg_log2FC,n=20) |> select(gene, cluster, avg_log2FC)  |> pull(gene)
+```
+```{r}
+sort(exp1[shared_high_genes],decreasing = T)[1:20]
+```
+```{r}
+SO_cns_markers |> group_by(cluster) |> slice_max(avg_log2FC,n=20) |> select(gene, cluster, avg_log2FC) |> select(gene)
+```
+
+### Large Intestine 
+
+```{r Large Intestine}
+li_ls180 = read.table("cell_lines_umi_txt/LS180_LARGE_INTESTINE_umi.txt", header = T, sep = "\t")
+li_cl34 = read.table("cell_lines_umi_txt/CL34_LARGE_INTESTINE_umi.txt", header = T, sep = "\t")
+li_snuc4 = read.table("cell_lines_umi_txt/SNUC4_LARGE_INTESTINE_umi.txt", header = T, sep = "\t")
+
+# Make the gene column into index
+row.names(li_ls180) = li_ls180$GENE
+li_ls180 = li_ls180[,-1]
+
+row.names(li_cl34) = li_cl34$GENE
+li_cl34 = li_cl34[,-1] 
+
+row.names(li_snuc4) = li_snuc4$GENE
+li_snuc4 = li_snuc4[,-1] 
+
+# Filter at least 200 genes and 3 cells
+SO_li_ls180 = CreateSeuratObject(li_ls180, min.cells = 3, min.features = 200)
+SO_li_cl34 = CreateSeuratObject(li_cl34, min.cells = 3, min.features = 200)
+SO_li_snuc4 = CreateSeuratObject(li_snuc4, min.cells = 3, min.features = 200)
+
+# Add Mitochondrial
+
+SO_li_ls180[["percent.mt"]] = PercentageFeatureSet(SO_li_ls180, pattern = "^MT-") 
+SO_li_cl34[["percent.mt"]] = PercentageFeatureSet(SO_li_cl34, pattern = "^MT-") 
+SO_li_snuc4[["percent.mt"]] = PercentageFeatureSet(SO_li_snuc4, pattern = "^MT-") 
+
+# Violin plot of the two cell lines
+
+p1 = VlnPlot(SO_li_ls180, features = c("nFeature_RNA", "nCount_RNA", "percent.mt"), ncol = 3) + plot_annotation("SNU738",theme = theme(plot.title = element_text(hjust = 0.5, size = 14, face = "bold")))
+p2 = VlnPlot(SO_li_cl34, features = c("nFeature_RNA", "nCount_RNA", "percent.mt"), ncol = 3) + plot_annotation("42MGBA",theme = theme(plot.title = element_text(hjust = 0.5, size = 14, face = "bold")))
+p3 = VlnPlot(SO_li_snuc4, features = c("nFeature_RNA", "nCount_RNA", "percent.mt"), ncol = 3) + plot_annotation("42MGBA",theme = theme(plot.title = element_text(hjust = 0.5, size = 14, face = "bold")))
+
+#CombinePlots(plots = list(p1,p2,p3))
+combined_plot <- p1 / p2 /p3
+
+```
+
+```{r}
+
+#Filter more cells more than with based on distribution, remove outlier features 3 sd away
+
+SO_li_ls180 = subset(SO_li_ls180, subset = nFeature_RNA < 6000  & percent.mt < 10)
+SO_li_cl34 = subset(SO_li_cl34, subset = nFeature_RNA < 6000  & percent.mt < 10)
+SO_li_snuc4 = subset(SO_li_snuc4, subset = nFeature_RNA < 5000  & percent.mt < 10)
+
+# Add metadata identifier
+
+SO_li_ls180$label = "LS180"
+SO_li_cl34$label = "CL34"
+SO_li_snuc4$label = "SNUC4"
+
+## TODO: keep going 
+# Merge Seurat Objects
+
+SO_li_merge = merge(SO_li_ls180,y=c(SO_li_cl34,SO_li_snuc4)) 
+
+
+#Log normalization 
+SO_li_merge = NormalizeData(SO_li_merge, normalization.method = 'LogNormalize', scale.factor = 10000)
+
+# Identify the top 2000 variabl features (find the 2000 features with the highest variance)
+SO_li_merge = FindVariableFeatures(SO_li_merge, selection.method = "vst", nfeatures = 2000)
+#saveRDS(SO_merge,"SO_merge.rds") # Save SO_merge file
+
+
+#Scale all genes
+merge_features = rownames(SO_li_merge)
+SO_li_merge = ScaleData(SO_li_merge, features = merge_features)
+
+```
+```{r PCA, warning=F}
+# Run PCA
+SO_li_merge = RunPCA(SO_li_merge, features = VariableFeatures(object = SO_li_merge))
+DimPlot(SO_li_merge, reduction = 'pca', group.by = "label", label = T, label.size = 5) +ggtitle("PCA of Large Intestine Cancers")
+
+```
+```{r}
+# Identify the number of dimensions to use (use 6 here)
+ElbowPlot(SO_li_merge)
+```
+```{r umap}
+set.seed(1) #fix seed
+
+#join layers
+SO_li_merge[["RNA"]] <- JoinLayers(SO_li_merge[["RNA"]])
+
+SO_li_merge <- FindNeighbors(SO_li_merge, dims = 1:11)
+SO_li_merge <- FindClusters(SO_li_merge, resolution = 0.1)
+head(Idents(SO_li_merge), 5)
+
+
+# Run UMAP for visualization
+SO_li_merge <- RunUMAP(SO_li_merge, dims = 1:11)
+d1 = DimPlot(SO_li_merge, reduction = "umap", group.by = "label", label = T, label.size = 5) + ggtitle("UMAP of Large Intestine Cancers")
+d2 = DimPlot(SO_li_merge, reduction = "umap", label = T)
+d1 / d2
+```
+```{r volcano plot}
+# Add column for coloring
+SO_li_markers = SO_li_markers |> mutate(log10_pval = -log10(p_val_adj)) |> mutate(regulation = case_when(avg_log2FC < -0.6 & log10_pval > -log10(0.05) ~ "Down", avg_log2FC > 0.6 & log10_pval > -log10(0.05) ~ "Up",.default = "Not significant"))
+
+v1 = ggplot(SO_li_ls180_markers, aes(x=avg_log2FC,y=log10_pval,color=regulation)) + geom_point() + scale_color_manual(values=c("blue","grey","red")) + ggtitle("Volcano Plot of bla bla") +geom_text(data=top_genes, aes(label = gene))
+
+```
+```{r}
+for (name in unique(SO_li_merge$label)){
+  top_g = SO_li_markers |> filter(cluster == name) |> slice_max(log10_pval,n=10)
+  vp = ggplot(SO_li_markers[SO_li_markers$cluster == name,], aes(x=avg_log2FC,y=log10_pval,color=regulation)) + geom_point() + scale_color_manual(values=c("blue","grey","red")) +ggtitle(name) + geom_text(data = top_g, aes(label = gene))
+  assign(paste0("vp_",name),vp) 
+}
+vp_CL34 + vp_LS180 + vp_SNUC4 + plot_annotation("Volcano Plots of Subtypes of LI Cancer")
+```
+
+
+```{r markers}
+
+# Change Cluster name
+cluster_id_li = unique(SO_li_merge$label)
+names(cluster_id_li) = levels(SO_li_merge)
+SO_li_merge = RenameIdents(SO_li_merge, cluster_id_li)
+
+# Find all markers
+SO_li_markers = FindAllMarkers(SO_li_merge, min.pct = 0.25, logfc.threshold = 0.25)
+
+# Top ten most expressed genes 
+SO_li_markers |> group_by(cluster) |> slice_max(avg_log2FC,n=10) |> select(gene, cluster, avg_log2FC) |> write.csv("top_gene.csv")
+
+SO_li_markers |> select(gene, cluster, avg_log2FC) |> filter(cluster == 2) |> slice_max(avg_log2FC, n=30) |> pull(gene)
+```
+```{r}
+sort(exp1[shared_high_genes],decreasing = T)[1:20]
+```
+```{r}
+SO_cns_markers |> group_by(cluster) |> slice_max(avg_log2FC,n=20) |> select(gene, cluster, avg_log2FC) |> select(gene)
+```
+
+### Lung
+
+```{r Lung}
+lung_ncih1944 = read.table("cell_lines_umi_txt/NCIH1944_LUNG_umi.txt", header = T, sep = "\t")
+lung_ncih1048 = read.table("cell_lines_umi_txt/NCIH1048_LUNG_umi.txt", header = T, sep = "\t")
+lung_ncih1299 = read.table("cell_lines_umi_txt/NCIH1299_LUNG_umi.txt", header = T, sep = "\t")
+lung_rerflcai = read.table("cell_lines_umi_txt/RERFLCAI_LUNG_umi.txt", header = T, sep = "\t")
+lung_ncih2077 = read.table("cell_lines_umi_txt/NCIH2077_LUNG_umi.txt", header = T, sep = "\t")
+lung_ialm = read.table("cell_lines_umi_txt/IALM_LUNG_umi.txt", header = T, sep = "\t")
+lung_ncih2228 = read.table("cell_lines_umi_txt/NCIH2228_LUNG_umi.txt", header = T, sep = "\t")
+lung_ncih2110 = read.table("cell_lines_umi_txt/NCIH2110_LUNG_umi.txt", header = T, sep = "\t")
+lung_ncih460 = read.table("cell_lines_umi_txt/NCIH460_LUNG_umi.txt", header = T, sep = "\t")
+
+
+# Make the gene column into index
+row.names(lung_ncih1944) = lung_ncih1944$GENE
+lung_ncih1944 = lung_ncih1944[,-1]
+
+row.names(lung_ncih1048) = lung_ncih1048$GENE
+lung_ncih1048 = lung_ncih1048[,-1]
+
+row.names(lung_ncih1299) = lung_ncih1299$GENE
+lung_ncih1299 = lung_ncih1299[,-1]
+
+row.names(lung_rerflcai) = lung_rerflcai$GENE
+lung_rerflcai = lung_rerflcai[,-1] 
+
+row.names(lung_ncih2077) = lung_ncih2077$GENE
+lung_ncih2077 = lung_ncih2077[,-1] 
+
+row.names(lung_ialm) = lung_ialm$GENE
+lung_ialm = lung_ialm[,-1] 
+
+row.names(lung_ncih2228) = lung_ncih2228$GENE
+lung_ncih2228 = lung_ncih2228[,-1] 
+
+row.names(lung_ncih2110) = lung_ncih2110$GENE
+lung_ncih2110 = lung_ncih2110[,-1] 
+
+row.names(lung_ncih460) = lung_ncih460$GENE
+lung_ncih460 = lung_ncih460[,-1] 
+
+
+# Filter at least 200 genes and 3 cells
+SO_lung_ncih1944 = CreateSeuratObject(lung_ncih1944, min.cells = 3, min.features = 200)
+SO_lung_ncih1048 = CreateSeuratObject(lung_ncih1048, min.cells = 3, min.features = 200)
+SO_lung_ncih1299 = CreateSeuratObject(lung_ncih1299, min.cells = 3, min.features = 200)
+SO_lung_rerflcai = CreateSeuratObject(lung_rerflcai, min.cells = 3, min.features = 200)
+SO_lung_ncih2077 = CreateSeuratObject(lung_ncih2077, min.cells = 3, min.features = 200)
+SO_lung_ialm = CreateSeuratObject(lung_ialm, min.cells = 3, min.features = 200)
+SO_lung_ncih2228 = CreateSeuratObject(lung_ncih2228, min.cells = 3, min.features = 200)
+SO_lung_ncih2110 = CreateSeuratObject(lung_ncih2110, min.cells = 3, min.features = 200)
+SO_lung_ncih460 = CreateSeuratObject(lung_ncih460, min.cells = 3, min.features = 200)
+
+# Add Mitochondrial
+
+SO_lung_ncih1944[["percent.mt"]] = PercentageFeatureSet(SO_lung_ncih1944, pattern = "^MT-") 
+SO_lung_ncih1048[["percent.mt"]] = PercentageFeatureSet(SO_lung_ncih1048, pattern = "^MT-") 
+SO_lung_ncih1299[["percent.mt"]] = PercentageFeatureSet(SO_lung_ncih1299, pattern = "^MT-") 
+SO_lung_rerflcai[["percent.mt"]] = PercentageFeatureSet(SO_lung_rerflcai, pattern = "^MT-") 
+SO_lung_ncih2077[["percent.mt"]] = PercentageFeatureSet(SO_lung_ncih2077, pattern = "^MT-") 
+SO_lung_ialm[["percent.mt"]] = PercentageFeatureSet(SO_lung_ialm, pattern = "^MT-") 
+SO_lung_ncih2228[["percent.mt"]] = PercentageFeatureSet(SO_lung_ncih2228, pattern = "^MT-") 
+SO_lung_ncih2110[["percent.mt"]] = PercentageFeatureSet(SO_lung_ncih2110, pattern = "^MT-") 
+SO_lung_ncih460[["percent.mt"]] = PercentageFeatureSet(SO_lung_ncih460, pattern = "^MT-") 
+
+# Violin plot of the two cell lines
+
+lung_name =  c("NCIH1944",
+ "NCIH1048",
+ "NCIH1299",
+ "RERFLCAI",
+ "NCIH2077",
+ "IALM",
+ "NCIH2228",
+ "NCIH2110",
+ "NCIH460")
+lung_so = list(SO_lung_ncih1944,SO_lung_ncih1048,SO_lung_ncih1299,SO_lung_rerflcai,SO_lung_ncih2077,SO_lung_ialm,SO_lung_ncih2228,SO_lung_ncih2110,SO_lung_ncih460)
+for (i in 1:9){
+  pf = VlnPlot(lung_so[[i]], features = "nFeature_RNA", layer = "counts") + theme(axis.title.x=element_blank(),axis.text.x=element_blank(),axis.ticks.x=element_blank(), plot.title = element_text(size = 18)) + NoLegend() + ggtitle(paste0(lung_name[i]," nFeature_RNA"))
+  pc = VlnPlot(lung_so[[i]], features = "nCount_RNA", layer = "counts") + theme(axis.title.x=element_blank(),axis.text.x=element_blank(),axis.ticks.x=element_blank(), plot.title = element_text(size = 18)) + NoLegend() + ggtitle(paste0(lung_name[i]," nCount_RNA"))
+  pp = VlnPlot(lung_so[[i]], features = "percent.mt", layer = "counts") + theme(axis.title.x=element_blank(),axis.text.x=element_blank(),axis.ticks.x=element_blank(), plot.title = element_text(size = 18)) + NoLegend() + ggtitle(paste0(lung_name[i]," percent.mt"))
+  p_combine = (pf | pc | pp) + plot_annotation(lung_name[i])
+  assign(paste0("vp_",lung_name[i]), p_combine)
+}
+vp_NCIH1944 / vp_NCIH1048 / vp_RERFLCAI + plot_annotation("Violin Plots of Lung Cancer Subtypes")
+vp_NCIH1299 / vp_NCIH1944 / vp_NCIH1048 + plot_annotation("Violin Plots of Lung Cancer Subtypes")
+vp_NCIH2077 / vp_NCIH2228 / vp_IALM + plot_annotation("Violin Plots of Lung Cancer Subtypes")
+#CombinePlots(plots = list(p1,p2,p3))
+
+```
+
+```{r}
+
+#Filter more cells more than with based on distribution, remove outlier features 3 sd away
+
+SO_lung_ncih1944 = subset(SO_lung_ncih1944, subset = nFeature_RNA < 5000 & percent.mt < 10)
+SO_lung_ncih1048 = subset(SO_lung_ncih1048, subset = nFeature_RNA < 5000  & percent.mt < 10)
+SO_lung_ncih1299 = subset(SO_lung_ncih1299, subset = nFeature_RNA < 5000  & percent.mt < 10)
+
+SO_lung_rerflcai = subset(SO_lung_rerflcai, subset =  nFeature_RNA < 6000 & percent.mt < 10)
+SO_lung_ncih2077 = subset(SO_lung_ncih2077, subset = nFeature_RNA < 5000  & percent.mt < 10)
+SO_lung_ialm = subset(SO_lung_ialm, subset = nFeature_RNA < 5000  & percent.mt < 10)
+
+SO_lung_ncih2228 = subset(SO_lung_ncih2228, subset =  nFeature_RNA < 6000 & percent.mt < 10)
+SO_lung_ncih2110 = subset(SO_lung_ncih2110, subset = nFeature_RNA < 6000  & percent.mt < 10)
+SO_lung_ncih460 = subset(SO_lung_ncih460, subset = nFeature_RNA < 5000  & percent.mt < 10)
+
+
+# Add metadata identifier
+
+SO_lung_ncih1944$label = "NCIH1944"
+SO_lung_ncih1048$label = "NCIH1048"
+SO_lung_ncih1299$label = "NCIH1299"
+
+
+SO_lung_rerflcai$label = "RERFLCAI"
+SO_lung_ncih2077$label = "NCIH2077"
+SO_lung_ialm$label = "IALM"
+
+SO_lung_ncih2228$label = "NCIH2228" 
+SO_lung_ncih2110$label = "NCIH2110"
+SO_lung_ncih460$label = "NCIH460"
+
+
+## TODO: keep going 
+# Merge Seurat Objects
+
+SO_lung_merge = merge(SO_lung_ncih1944,y=c(SO_lung_ncih1048,SO_lung_ncih1299,SO_lung_rerflcai,SO_lung_ncih2077,SO_lung_ialm,SO_lung_ncih2228,SO_lung_ncih2110,SO_lung_ncih460)) 
+
+
+#Log normalization 
+SO_lung_merge = NormalizeData(SO_lung_merge, normalization.method = 'LogNormalize', scale.factor = 10000)
+
+# Identify the top 2000 variabl features (find the 2000 features with the highest variance)
+SO_lung_merge = FindVariableFeatures(SO_lung_merge, selection.method = "vst", nfeatures = 2000)
+#saveRDS(SO_merge,"SO_merge.rds") # Save SO_merge file
+
+
+#Scale all genes
+merge_features = rownames(SO_lung_merge)
+SO_lung_merge = ScaleData(SO_lung_merge, features = merge_features)
+
+```
+```{r PCA, warning=F}
+
+SO_lung_merge = readRDS("SO_lung_merge.rds")
+# Run PCA
+SO_lung_merge = RunPCA(SO_lung_merge, features = VariableFeatures(object = SO_lung_merge))
+DimPlot(SO_lung_merge, reduction = 'pca', group.by = "label") + ggtitle("PCA of Lung Cancers")
+
+```
+```{r}
+# Identify the number of dimensions to use (use 10 here)
+ElbowPlot(SO_lung_merge)
+```
+```{r umap}
+set.seed(1) #fix seed
+
+#join layers
+SO_lung_merge[["RNA"]] <- JoinLayers(SO_lung_merge[["RNA"]])
+
+SO_lung_merge <- FindNeighbors(SO_lung_merge, dims = 1:12)
+SO_lung_merge <- FindClusters(SO_lung_merge, resolution = 0.1)
+head(Idents(SO_lung_merge), 5)
+
+
+# Run UMAP for visualization
+SO_lung_merge <- RunUMAP(SO_lung_merge, dims = 1:12)
+d1 = DimPlot(SO_lung_merge, reduction = "umap", group.by = "label", label = T) + ggtitle("UMAP of Lung Cancers")
+d2 = DimPlot(SO_lung_merge, reduction = "umap", label = T)
+d1 / d2
+```
+
+
+```{r markers}
+
+SO_lu_markers = readRDS("SO_lu_markers.rds")
+
+# Find all markers
+SO_lu_markers = FindAllMarkers(SO_lung_merge, min.pct = 0.25, logfc.threshold = 0.25, only.pos = T)
+
+# Top ten most expressed genes 
+SO_lu_markers |> group_by(cluster) |> slice_max(avg_log2FC,n=10) |> select(gene, cluster, avg_log2FC) |> write.csv("lung_marker.csv")
+
+SO_lu_markers |> select(gene, cluster, avg_log2FC) |> filter(cluster == 2) |> slice_max(avg_log2FC, n=30) |> pull(gene)
+```
+```{r volcano plot}
+# Add column for coloring
+SO_lu_markers = SO_lu_markers |> mutate(log10_pval = -log10(p_val_adj)) |> mutate(regulation = case_when(avg_log2FC < -0.6 & log10_pval > -log10(0.05) ~ "Down", avg_log2FC > 0.6 & log10_pval > -log10(0.05) ~ "Up",.default = "Not significant"))
+
+```
+```{r}
+for (name in unique(SO_lung_merge$label)){
+  top_g = SO_lu_markers |> filter(cluster == name) |> slice_max(log10_pval,n=10)
+  vp = ggplot(SO_lu_markers[SO_lu_markers$cluster == name,], aes(x=avg_log2FC,y=log10_pval,color=regulation)) + geom_point() + scale_color_manual(values=c("blue","grey","red")) +ggtitle(name)
+  assign(paste0("vp_",name),vp) 
+}
+(vp_NCIH1048 + vp_NCIH460 + vp_RERFLCAI) / (vp_NCIH1299 + vp_NCIH1944 + vp_NCIH1048) / (vp_NCIH2077 + vp_NCIH2228 + vp_IALM)  + plot_annotation("Volcano Plots of Subtypes of Lung Cancer")
+```

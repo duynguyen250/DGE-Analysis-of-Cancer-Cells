@@ -1,0 +1,231 @@
+---
+title: "Final Project Q2"
+author: "Duy Nguyen"
+date: "2025-05-06"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r packages, include=FALSE}
+library(tidyverse)
+library(Seurat)
+library(patchwork)
+```
+
+## Research Question 2
+
+### How different/similar are specific cancer pathways for cancer of different type? 
+
+For cancer with only one sample, consider only one with higher than 500 cells, 
+Remove:
+Kidney, Bone, Ovary, Pancreas, Stomach, Thyroid, urinary tract, Pleura, endometrium
+
+```{r Central Nevours System}
+# Read all UMI data and combine similar type of cancer
+cns_snu738 = read.table("cell_lines_umi_txt/SNU738_CENTRAL_NERVOUS_SYSTEM_umi.txt", header = T, sep = "\t")
+cns_42mgba =  read.table("cell_lines_umi_txt/42MGBA_CENTRAL_NERVOUS_SYSTEM_umi.txt", header = T, sep = "\t")
+
+cns = merge(cns_42mgba, cns_snu738)
+remove(cns_42mgba, cns_snu738)
+
+bone = read.table("cell_lines_umi_txt/BONE_.txt", header = T, sep = "\t")
+
+# Large intestine
+li_ls180 = read.table("cell_lines_umi_txt/LS180_LARGE_INTESTINE_umi.txt", header = T, sep = "\t")
+li_cl34 = read.table("cell_lines_umi_txt/CL34_LARGE_INTESTINE_umi.txt", header = T, sep = "\t")
+li_snuc4 = read.table("cell_lines_umi_txt/SNUC4_LARGE_INTESTINE_umi.txt", header = T, sep = "\t")
+
+
+large_int = merge(li_ls180,c(li_cl34,li_snuc4))
+remove(li_ls180,li_cl34,li_snuc4)
+
+# Lung
+lung_ncih1944 = read.table("cell_lines_umi_txt/NCIH1944_LUNG_umi.txt", header = T, sep = "\t")
+lung_ncih1048 = read.table("cell_lines_umi_txt/NCIH1048_LUNG_umi.txt", header = T, sep = "\t")
+lung_ncih1299 = read.table("cell_lines_umi_txt/NCIH1299_LUNG_umi.txt", header = T, sep = "\t")
+lung_rerflcai = read.table("cell_lines_umi_txt/RERFLCAI_LUNG_umi.txt", header = T, sep = "\t")
+lung_ncih2077 = read.table("cell_lines_umi_txt/NCIH2077_LUNG_umi.txt", header = T, sep = "\t")
+lung_ialm = read.table("cell_lines_umi_txt/IALM_LUNG_umi.txt", header = T, sep = "\t")
+lung_ncih2228 = read.table("cell_lines_umi_txt/NCIH2228_LUNG_umi.txt", header = T, sep = "\t")
+lung_ncih2110 = read.table("cell_lines_umi_txt/NCIH2110_LUNG_umi.txt", header = T, sep = "\t")
+lung_ncih460 = read.table("cell_lines_umi_txt/NCIH460_LUNG_umi.txt", header = T, sep = "\t")
+
+lung = merge(lung_ncih1944, c(lung_ncih1048,lung_ncih1299,lung_rerflcai,lung_ncih2077,lung_ialm,lung_ncih2228,lung_ncih2110,lung_ncih460))
+remove(lung_ncih1944, lung_ncih1048,lung_ncih1299,lung_rerflcai,lung_ncih2077,lung_ialm,lung_ncih2228,lung_ncih2110,lung_ncih460)
+
+# Oesophagus
+oeso_te14 = read.table("cell_lines_umi_txt/TE14_OESOPHAGUS_umi.txt", header = T, sep = "\t")
+oeso_te6 = read.table("cell_lines_umi_txt/TE6_OESOPHAGUS_umi.txt", header = T, sep = "\t")
+oeso_colo = read.table("cell_lines_umi_txt/COLO680N_OESOPHAGUS_umi.txt", header = T, sep = "\t")
+
+oeso = merge(oeso_te14, c(oeso_te6, oeso_colo))
+remove(oeso_te14, oeso_te6, oeso_colo)
+
+# Skin
+skin_a2058 = read.table("cell_lines_umi_txt/A2058_SKIN_umi.txt", header = T, sep = "\t")
+skin_a375 = read.table("cell_lines_umi_txt/A375_SKIN_umi.txt", header = T, sep = "\t")
+skin_igr1 = read.table("cell_lines_umi_txt/IGR1_SKIN_umi.txt", header = T, sep = "\t")
+skin_IGR37 = read.table("cell_lines_umi_txt/IGR37_SKIN_umi.txt", header = T, sep = "\t")
+skin_colo = read.table("cell_lines_umi_txt/COLO741_SKIN_umi.txt", header = T, sep = "\t")
+skin_c32 = read.table("cell_lines_umi_txt/C32_SKIN_umi.txt", header = T, sep = "\t")
+skin_skmel30 = read.table("cell_lines_umi_txt/SKMEL30_SKIN_umi.txt", header = T, sep = "\t")
+
+skin = merge(skin_a2058, c(skin_a375, skin_igr1, skin_IGR37, skin_colo, skin_c32, skin_skmel30))
+remove(skin_a2058, skin_a375, skin_igr1, skin_IGR37, skin_colo, skin_c32, skin_skmel30)
+
+# Soft Tissue
+st = read.table("cell_lines_umi_txt/HT1080_SOFT_TISSUE_umi.txt", header = T, sep = "\t")
+
+# Upper Aerodigestive tract
+uat_93vu = read.table("cell_lines_umi_txt/93VU_UPPER_AERODIGESTIVE_TRACT_umi.txt", header = T, sep = "\t")
+uat_jhu029 = read.table("cell_lines_umi_txt/JHU029_UPPER_AERODIGESTIVE_TRACT_umi.txt", header = T, sep = "\t")
+uat_scc47 = read.table("cell_lines_umi_txt/SCC47_UPPER_AERODIGESTIVE_TRACT_umi.txt", header = T, sep = "\t")
+uat_scc25 = read.table("cell_lines_umi_txt/SCC25_UPPER_AERODIGESTIVE_TRACT_umi.txt", header = T, sep = "\t")
+uat_yd38 = read.table("cell_lines_umi_txt/YD38_UPPER_AERODIGESTIVE_TRACT_umi.txt", header = T, sep = "\t")
+uat_jhu011 = read.table("cell_lines_umi_txt/JHU011_UPPER_AERODIGESTIVE_TRACT_umi.txt", header = T, sep = "\t")
+uat_scc9 = read.table("cell_lines_umi_txt/SCC9_UPPER_AERODIGESTIVE_TRACT_umi.txt", header = T, sep = "\t")
+
+uat = merge(uat_93vu, c(uat_jhu029, uat_scc47, uat_scc25, uat_yd38, uat_jhu011, uat_scc9))
+remove(uat_93vu, uat_jhu029, uat_scc47, uat_scc25, uat_yd38, uat_jhu011, uat_scc9)
+
+
+# Make the gene column into index
+row.names(bone) = bone$GENE
+bone = bone[,-1]
+
+row.names(cns) = cns$GENE
+cns = cns[,-1] 
+
+row.names(large_int) = large_int
+# Remove gene column from merge data
+g_i = grep("GENE",colnames(oeso))
+large_int = large_int[,-g_i]
+
+row.names(lung) = lung$GENE
+g_i = grep("GENE",colnames(lung))
+lung = lung[,-g_i]
+
+row.names(oeso) = oeso$GENE
+g_i = grep("GENE",colnames(oeso))
+oeso = oeso[,-g_i]
+
+
+row.names(skin) = skin$GENE
+g_i = grep("GENE",colnames(skin))
+skin = skin[,-g_i]
+
+
+row.names(st) = st$GENE
+st = st[,-1] 
+
+row.names(uat) = uat$GENE
+g_i = grep("GENE",colnames(uat))
+uat = uat[,-g_i]
+
+# Filter with min cells 3 and min features 200
+SO_bone = CreateSeuratObject(bone, min.cells = 3, min.features = 200)
+SO_cns = CreateSeuratObject(cns, min.cells = 3, min.features = 200)
+SO_large_int = CreateSeuratObject(large_int,min.cells = 3, min.features = 200)
+SO_oeso = CreateSeuratObject(oeso,min.cells = 3, min.features = 200)
+SO_skin = CreateSeuratObject(skin,min.cells = 3, min.features = 200)
+SO_st = CreateSeuratObject(st,min.cells = 3, min.features = 200)
+SO_uat = CreateSeuratObject(uat,min.cells = 3, min.features = 200)
+SO_lung = CreateSeuratObject(lung,min.cells = 3, min.features = 200)
+
+
+# Add Mitochondrial
+
+SO_bone[["percent.mt"]] = PercentageFeatureSet(SO_bone, pattern = "^MT-") 
+SO_cns[["percent.mt"]] = PercentageFeatureSet(SO_cns, pattern = "^MT-") 
+SO_large_int[["percent.mt"]] = PercentageFeatureSet(SO_large_int, pattern = "^MT-") 
+SO_oeso[["percent.mt"]] = PercentageFeatureSet(SO_oeso, pattern = "^MT-") 
+SO_skin[["percent.mt"]] = PercentageFeatureSet(SO_skin, pattern = "^MT-") 
+SO_st[["percent.mt"]] = PercentageFeatureSet(SO_st, pattern = "^MT-") 
+SO_uat[["percent.mt"]] = PercentageFeatureSet(SO_uat, pattern = "^MT-") 
+SO_lung[["percent.mt"]] = PercentageFeatureSet(SO_lung, pattern = "^MT-") 
+
+
+# Violin plot of the two cell lines
+
+VlnPlot(SO_lung, features = c("nFeature_RNA", "nCount_RNA", "percent.mt"), ncol = 3)
+
+#Filter more cells more than with based on distribution, remove outlier features 3 sd away nfeature < 6000
+
+SO_bone = subset(SO_bone, subset = nFeature_RNA < 6000  & percent.mt < 10)
+SO_cns = subset(SO_cns, subset = nFeature_RNA < 6000  & percent.mt < 10)
+SO_large_int = subset(SO_large_int, subset = nFeature_RNA < 6000  & percent.mt < 10)
+SO_oeso = subset(SO_oeso, subset = nFeature_RNA < 6000  & percent.mt < 10)
+SO_skin = subset(SO_skin, subset = nFeature_RNA < 6000 & percent.mt < 10)
+SO_st = subset(SO_st, subset = nFeature_RNA < 6000  & percent.mt < 10)
+SO_uat = subset(SO_uat, subset = nFeature_RNA < 6000  & percent.mt < 10)
+SO_lung = subset(SO_lung, subset = nFeature_RNA < 6000  & percent.mt < 10)
+
+## TODO: keep going 
+# Merge Seurat Objects
+
+SO_merge = merge(SO_bone,y=c(SO_cns, SO_large_int,SO_oeso, SO_skin, SO_st, SO_uat, SO_lung)) 
+#saveRDS(SO_merge, "SO_merge.rds")
+
+
+#Log normalization 
+SO_merge = NormalizeData(SO_merge, normalization.method = 'LogNormalize', scale.factor = 10000)
+
+# Identify the top 2000 variabl features (find the 2000 features with the highest variance)
+SO_merge = FindVariableFeatures(SO_merge, selection.method = "vst", nfeatures = 2000)
+#saveRDS(SO_merge,"SO_merge.rds") # Save SO_merge file
+
+
+#Scale all genes
+merge_features = rownames(SO_merge)
+SO_merge = ScaleData(SO_merge, features = merge_features)
+
+```
+```{r PCA, warning=F}
+# Run PCA
+SO_merge = RunPCA(SO_merge, features = VariableFeatures(object = SO_merge))
+DimPlot(SO_merge, reduction = 'pca', group.by = "label", label = T)
+```
+```{r}
+# Identify the number of dimensions to use (use 6 here)
+ElbowPlot(SO_merge)
+```
+```{r umap}
+set.seed(1) #fix seed
+
+SO_merge = readRDS("SO_merge.rds")
+#join layers
+SO_merge[["RNA"]] <- JoinLayers(SO_merge[["RNA"]])
+
+SO_merge <- FindNeighbors(SO_merge, dims = 1:10)
+SO_merge <- FindClusters(SO_merge, resolution = 0.003)
+head(Idents(SO_merge), 5)
+unique(SO_merge$label)
+# Run UMAP for visualization
+SO_merge <- RunUMAP(SO_merge, dims = 1:10)
+d1=DimPlot(SO_merge, reduction = "umap", label = T) + ggtitle ("UMAP with 8 Clusters")
+d2=DimPlot(SO_merge, reduction = "umap", label = T, group.by = "label") + ggtitle("UMAP groupped by Label")
+d1/d2 + plot_annotation("UMAP of Various Type of Cancers")
+
+```
+
+```{r markers}
+
+
+# Find all markers
+SO_merge_markers = FindAllMarkers(SO_merge, min.pct = 0.25, logfc.threshold = 0.25, only.pos = T)
+#saveRDS(SO_merge_markers, "SO_merge_markers.rds")
+
+SO_merge_markers = SO_merge_markers |> mutate(log10_pval = -log10(p_val_adj)) |> mutate(regulation = case_when(avg_log2FC < -0.6 & log10_pval > -log10(0.05) ~ "Down", avg_log2FC > 0.6 & log10_pval > -log10(0.05) ~ "Up",.default = "Not significant"))
+
+SO_merge_markers |> filter(cluster == 0, p_val_adj <= 0.05) |> slice_max(avg_log2FC, n=20) |> select(cluster, gene)
+```
+
+```{r}
+SO_list = c(SO_bone,SO_cns,SO_large_int, SO_lung, SO_oeso, SO_skin, SO_uat, SO_st)
+names(SO_list) = c("SO_bone","SO_cns","SO_large_int"," SO_lung"," SO_oeso"," SO_skin"," SO_uat"," SO_st")
+saveRDS(SO_list, "SO_list.rds")
+SO_list = readRDS("SO_list.rds")
+```
