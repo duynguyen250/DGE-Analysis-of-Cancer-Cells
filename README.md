@@ -31,7 +31,7 @@ Please refer to the Rmarkdown named "[Final Project Q2.Rmd](https://github.com/d
 
 Please refer to the PDF file named "[Final Report.pdf](https://github.com/duynguyen250/DGE-Analysis-of-Cancer-Cells/blob/main/Final%20Report.pdf)" for comprehensive details of the project.
 
-## Authors
+## Author
 
 * **Duy Nguyen**
 
