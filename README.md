@@ -26,7 +26,9 @@ Question 2 is answered using UMAP on cell lines of all cancer cell lines. Throug
 
    
 Please refer to the Rmarkdown named "[Final Project.Rmd](https://github.com/duynguyen250/DGE-Analysis-of-Cancer-Cells/blob/main/Final%20Project.Rmd)" for more detailed on the analysis of question 1.
+
 Please refer to the Rmarkdown named "[Final Project Q2.Rmd](https://github.com/duynguyen250/DGE-Analysis-of-Cancer-Cells/blob/main/Final%20Project%20Q2.Rmd)" for more detailed on the analysis of question 2.
+
 Please refer to the PDF file named "[Final Report.pdf](https://github.com/duynguyen250/DGE-Analysis-of-Cancer-Cells/blob/main/Final%20Report.pdf)" for comprehensive details of the project.
 
 ## Authors
